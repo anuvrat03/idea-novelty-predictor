@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idea & Novelty Readiness Scorer</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f4f6f9;
+      color: #1a202c;
+      line-height: 1.45;
+    }
+    .card {
+      max-width: 720px;
+      margin: 0 auto 16px;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 8px; }
+    h2 { font-size: 1.05rem; margin: 16px 0 8px; }
+    label { display: block; font-weight: 600; margin-top: 12px; font-size: 0.92rem; }
+    textarea, input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 6px;
+      padding: 10px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 84px; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      gap: 10px;
+    }
+    input[type="range"] { flex: 1; }
+    .score-val { font-weight: 700; min-width: 36px; text-align: right; }
+    button {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #1d4ed8;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; margin-left: 8px; }
+    .result-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+      white-space: pre-wrap;
+      font-size: 0.92rem;
+    }
+    .total { font-size: 1.15rem; font-weight: 700; color: #1e3a8a; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Idea &amp; Novelty Readiness Scorer</h1>
+    <p>Score an idea across practical fit and candidate novelty points, then copy a structured prompt to run a deeper novelty/prior-art check in Google AI Studio.</p>
+
+    <label for="ideaTitle">Idea Name</label>
+    <input id="ideaTitle" type="text" placeholder="Enter your idea title" />
+
+    <label for="ideaSummary">Core Problem, Workflow &amp; Proposed Novel Mechanism</label>
+    <textarea id="ideaSummary" placeholder="Describe the problem, how your app works, and what feels new or different..."></textarea>
+
+    <label for="existingDiff">What Existing Tools Do vs. Your Candidate Novel Claim</label>
+    <textarea id="existingDiff" placeholder="List what standard tools do and what specific combination or step you claim is novel..."></textarea>
+
+    <h2>Score Each Dimension (1 = Weak, 5 = Strong)</h2>
+
+    <div class="row">
+      <label for="sProblem" style="margin:0;">1. Real Problem &amp; Frequency</label>
+      <input id="sProblem" type="range" min="1" max="5" value="3" oninput="updateScores()" />
+      <span id="vProblem" class="score-val">3/5</span>
+    </div>
+
+    <div class="row">
+      <label for="sFit" style="margin:0;">2. User Workflow Fit</label>
+      <input id="sFit" type="range" min="1" max="5" value="3" oninput="updateScores()" />
+      <span id="vFit" class="score-val">3/5</span>
+    </div>
+
+    <div class="row">
+      <label for="sFeasible" style="margin:0;">3. Build Feasibility (Your Tools)</label>
+      <input id="sFeasible" type="range" min="1" max="5" value="3" oninput="updateScores()" />
+      <span id="vFeasible" class="score-val">3/5</span>
+    </div>
+
+    <div class="row">
+      <label for="sNovelty" style="margin:0;">4. Candidate Novelty / Distinctiveness</label>
+      <input id="sNovelty" type="range" min="1" max="5" value="3" oninput="updateScores()" />
+      <span id="vNovelty" class="score-val">3/5</span>
+    </div>
+
+    <div class="row">
+      <label for="sDefend" style="margin:0;">5. Hard-to-Copy Combination</label>
+      <input id="sDefend" type="range" min="1" max="5" value="3" oninput="updateScores()" />
+      <span id="vDefend" class="score-val">3/5</span>
+    </div>
+
+    <button onclick="generateReport()">Calculate Score &amp; Audit Prompt</button>
+    <button class="secondary" onclick="copyPrompt()">Copy AI Studio Prompt</button>
+
+    <div id="outputArea" class="result-box">Enter your idea details and adjust the sliders, then tap "Calculate Score &amp; Audit Prompt".</div>
+  </div>
+
+  <script>
+    const keys = ["Problem", "Fit", "Feasible", "Novelty", "Defend"];
+
+    function updateScores() {
+      keys.forEach((k) => {
+        const val = document.getElementById("s" + k).value;
+        document.getElementById("v" + k).textContent = val + "/5";
+      });
+    }
+
+    function generateReport() {
+      const title = document.getElementById("ideaTitle").value.trim() || "Untitled Idea";
+      const summary = document.getElementById("ideaSummary").value.trim() || "Not provided";
+      const diff = document.getElementById("existingDiff").value.trim() || "Not provided";
+
+      const scores = {};
+      let sum = 0;
+      keys.forEach((k) => {
+        const v = Number(document.getElementById("s" + k).value);
+        scores[k] = v;
+        sum += v;
+      });
+
+      const pct = Math.round((sum / 25) * 100);
+      let verdict = "Needs refinement before heavy build — test the core workflow first.";
+      if (pct >= 80) verdict = "Strong candidate — build a focused prototype and run prior-art checks.";
+      else if (pct >= 60) verdict = "Promising direction — tighten the distinct mechanism and validate with real cases.";
+
+      const promptText = buildStudioPrompt(title, summary, diff, scores, sum, pct);
+
+      document.getElementById("outputArea").innerHTML =
+        `<div class="total">Readiness Score: ${sum}/25 (${pct}%)</div>` +
+        `<div><strong>Next Step:</strong> ${verdict}</div>\n` +
+        `<strong>Paste this into Google AI Studio for novelty &amp; claim breakdown:</strong>\n\n` +
+        escapeHtml(promptText);
+    }
+
+    function buildStudioPrompt(title, summary, diff, scores, sum, pct) {
+      return [
+        "Act as a practical product & prior-art screening assistant (not legal counsel).",
+        "Evaluate the following app idea and help me test its novelty claims:",
+        "",
+        "Idea Name: " + title,
+        "Current Self-Score: " + sum + "/25 (" + pct + "%)",
+        "Scores -> Problem: " + scores.Problem + "/5, Fit: " + scores.Fit + "/5, Feasibility: " + scores.Feasible + "/5, Novelty: " + scores.Novelty + "/5, Combination: " + scores.Defend + "/5",
+        "Problem, Workflow & Proposed Mechanism: " + summary,
+        "Existing Tools vs. Candidate Novel Claim: " + diff,
+        "",
+        "Please provide:",
+        "1. A candid critique of the weakest score and how to fix it.",
+        "2. Candidate novelty points broken into specific components/steps (separating standard tech from what may be distinctive).",
+        "3. Likely prior-art overlaps or existing solutions/patterns I should check.",
+        "4. Exact search queries and technical synonyms to search on Google Patents, GitHub, and web search.",
+        "5. A minimal test plan to validate the idea before building full features."
+      ].join("\n");
+    }
+
+    function copyPrompt() {
+      const title = document.getElementById("ideaTitle").value.trim() || "Untitled Idea";
+      const summary = document.getElementById("ideaSummary").value.trim() || "Not provided";
+      const diff = document.getElementById("existingDiff").value.trim() || "Not provided";
+      const scores = {};
+      let sum = 0;
+      keys.forEach((k) => {
+        const v = Number(document.getElementById("s" + k).value);
+        scores[k] = v;
+        sum += v;
+      });
+      const pct = Math.round((sum / 25) * 100);
+      const text = buildStudioPrompt(title, summary, diff, scores, sum, pct);
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => alert("Prompt copied.")).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      alert("Prompt copied.");
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+  </script>
+</body>
+</html>
